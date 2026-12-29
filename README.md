@@ -1,35 +1,46 @@
 # Minecraft world backup
 
-Create one ZIP from one or more stopped Minecraft Java world directories. The tool checks each top-level level.dat and reads every archive member back through ZIP CRC verification. Python 3.12+ recommended. No dependencies.
+Archive one or more Minecraft Java worlds in a single ZIP. The tool checks for a nonempty `level.dat` in each world and reads the archive back to verify file checksums.
 
-## Back up a server
+Use Python 3.12+ for Windows junction detection. The script uses only the standard library.
 
-Stop the server cleanly and wait for the Java process to exit. The flag below records your confirmation. It cannot detect a live server. Use trusted local folders and keep the destination outside the world directories.
+## Create a backup
 
-```sh
-python3 worldzip.py create --stopped survival-001.zip world
-python3 worldzip.py verify survival-001.zip
-```
+Stop the server cleanly and wait for Java to exit. The `--stopped` flag records your confirmation. The script cannot detect a running server.
 
-If your server stores dimensions as separate world folders with their own level.dat, pass all of them together.
+From the directory containing your world folders, run the script using its actual path.
 
 ```sh
-python3 worldzip.py create --stopped survival-002.zip world world_nether world_the_end
+python3 /path/to/worldzip.py create --stopped survival-001.zip world
+python3 /path/to/worldzip.py verify survival-001.zip
 ```
 
-Existing archives are never overwritten. The tool skips each world's session.lock. It rejects symlinks, duplicate world names and nested destinations. Use Python 3.12+ for Windows junction detection. Empty directories and filesystem ownership are omitted.
+If the Nether and End have their own top-level folders and `level.dat` files, include them in the same archive.
 
-## Restore drill
+```sh
+python3 /path/to/worldzip.py create --stopped survival-002.zip world world_nether world_the_end
+```
 
-1. Copy the ZIP off-host and verify the copy. Use only archives you trust. CRC detects accidental corruption and provides no authenticity guarantee.
-2. Extract into a new empty staging directory with `python3 -m zipfile -e survival-001.zip staging`.
-3. Use a separate private server with the same game version, loader and plugins. Match level-name and the original folder layout.
-4. Check known player inventory, builds and portals across dimensions before reopening access.
+Use a new filename outside the source folders. The tool refuses existing destinations, duplicate world names and symbolic links. It skips each world's top-level `session.lock` and omits empty directories and filesystem ownership.
 
-This covers world data only. Back up plugins, external databases, mods and configuration separately. A valid ZIP can still contain damaged game data.
+## Rehearse a restore
 
-[Paper migration notes](https://docs.papermc.io/paper/migration/) · [CrateHost Minecraft hosting](https://cratehost.in/minecraft)
+Copy the archive off the server. On a separate machine, verify the copy and extract it into a new directory. Only extract archives you trust.
 
-## Tests
+```sh
+python3 /path/to/worldzip.py verify survival-001.zip &&
+mkdir restore-test &&
+python3 -m zipfile -e survival-001.zip restore-test
+```
 
-Run `python -m unittest -v` from the repository root.
+1. Match the original server version, loader, plugins and `level-name`.
+2. Start a private test instance with the restored worlds. Isolate any plugin databases from production.
+3. Check a known build, a player's inventory and a portal round trip. Restart once to verify that changes persist.
+
+ZIP checksums detect accidental corruption. A world can pass verification and still contain damaged game data. Back up configuration, plugins, mods and databases separately.
+
+## Development
+
+Run `python3 -m unittest -v` from the repository root. Tests cover a multi-world restore, checksum failure, invalid paths and overwrite protection.
+
+[World recovery guide](https://github.com/CrateHost-in/hosting-guides/blob/main/minecraft.md) · [Paper migration notes](https://docs.papermc.io/paper/migration/) · [CrateHost Minecraft hosting](https://cratehost.in/minecraft)
